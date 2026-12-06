@@ -1,0 +1,199 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\emergencystretch=3em
+\tikzset{
+  var/.style={circle,draw,thick,minimum size=8mm,inner sep=1pt},
+  obs/.style={var,fill=gray!25},
+  cause/.style={-{Stealth[length=2.5mm]},thick}
+}
+\newcommand{\indep}{\perp\!\!\!\perp}
+\title{STAT 37711 PS4}
+\begin{document}
+\maketitle
+
+\section*{Problem 1}
+
+In the DAGs below a shaded node is conditioned on
+
+\begin{enumerate}[label=\alph*.]
+\item Let $A$ be smoking and $Y$ COVID-19 severity; a negative association can arise even if smoking causally increases severity, for example through selection bias
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.1cm and 1.3cm]
+\node[var] (A) {$A$};
+\node[obs, below right=of A] (H) {$H$};
+\node[var, above right=of H] (Y) {$Y$};
+\draw[cause] (A) -- (H);
+\draw[cause] (Y) -- (H);
+\draw[cause] (A) -- (Y);
+\node[below=0.25cm of H] {selection on hospitalization};
+\end{tikzpicture}
+\end{figure}
+
+Collider bias: Many of the studies only include hospitalized patients ($H=1$); both smoking (through smoking-related illness) and severe COVID-19 make hospitalization more likely, so $H$ is a collider $A\to H\leftarrow Y$
+
+Conditioning on $H=1$ opens this path and can induce a negative association: a hospitalized non-smoker is more likely to be there because of a severe infection, while a hospitalized smoker may be there for other reasons
+
+\item This is Simpson's paradox, with the department as a mediator ($S$ applicant sex, $D$ department applied to, $Y$ admission):
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.5cm]
+\node[var] (S) {$S$};
+\node[var, above right=of S] (D) {$D$};
+\node[var, below right=of D] (Y) {$Y$};
+\draw[cause] (S) -- (D);
+\draw[cause] (D) -- (Y);
+\draw[cause] (S) -- (Y);
+\end{tikzpicture}
+\end{figure}
+
+Sex affects which department an applicant chooses ($S\to D$), and departments differ in selectivity ($D\to Y$); women applied mostly to competitive departments with low acceptance rates for everyone, men mostly to departments that admit most applicants
+
+The overall comparison $P(Y\mid S)$ includes the path $S\to D\to Y$, so women's overall rate is low because of where they applied; the within-department comparison $P(Y\mid S,D)$ conditions on the mediator, blocks that path, and leaves only the direct effect $S\to Y$, which favors women
+\end{enumerate}
+
+\section*{Problem 2}
+Code at: \url{https://github.com/aryankaushal06/STAT-37711-A26-PSet-Code/blob/main/PS4/p2.py}
+
+\begin{enumerate}[label=\alph*.]
+\item The ATE averages $\mathbb E[Y\mid A=1,X]-\mathbb E[Y\mid A=0,X]$ over the whole population, so it needs $\mathbb E[Y\mid A=1,X=x]$ even for groups (such as unmarried men over 55) that are almost never treated; with few treated units there, the estimate is mostly extrapolation (an overlap problem)
+
+The ATT averages only over the treated population, so rarely treated groups get little weight; it only requires sufficient untreated comparisons for the kinds of individuals who received treatment
+
+It answers ``what did the program do for the people who took part?'', which is the right question for evaluating the program as it is run; it does not tell us the effect of enrolling everyone or of expanding the program to new groups, which can differ if effects are heterogeneous and people select into the program
+
+\item Let $\hat Q(a,x)$ estimate $\mathbb E[Y\mid A=a,X=x]$, fit on all $n$ units, and $n_1=\sum_{i=1}^na_i$; the plug-in estimator is
+$\boxed{\hat\tau^{\mathrm{ATT}}=\frac{1}{n_1}\sum_{i:\,a_i=1}\Big(\hat Q(1,x_i)-\hat Q(0,x_i)\Big)}$
+
+Unlike the ATE plug-in $\hat\tau^Q$, the average is only over treated units, which replaces $p(x\mid A=1)$ by the empirical distribution of the treated covariates
+
+\item As in the notebook, the data are the $185$ NSW treated units and $2490$ PSID controls; $Y$ is 1978 earnings and $X$ is age, education, black, hispanic, married, RE74, RE75 and indicators of positive RE74 and RE75
+
+$\hat Q$ is the notebook's RandomForestRegressor ($500$ trees, no depth limit, random\_state $42$) trained on $(X,A)$
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+Estimator & $\hat\tau^{\mathrm{ATT}}$ (dollars) \\
+\midrule
+Naive difference in means & $-15{,}205$ \\
+Plug-in (b) & $\mathbf{927}$ \\
+Notebook AIPTW & $1301$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The plug-in estimate is $\boxed{\$927}$, compared with $\$1301$ from the notebook; both point estimates are small and positive, far from the naive $-\$15{,}205$, which reflects that PSID controls earned much more than participants before the program
+
+The plug-in relies on the accuracy of $\hat Q(1,x_i)$ and $\hat Q(0,x_i)$ for the treated units; the latter is particularly difficult to estimate because there are few comparable controls
+
+AIPTW adds a propensity-weighted residual correction, making it less sensitive to outcome-model estimation errors under appropriate conditions, which may explain part of the difference
+
+\item Bootstrap with $B=1000$: resample the $n$ units with replacement, refit the random forest $\hat Q$ on each resample, recompute $\hat\tau^{\mathrm{ATT}}$, and take the $2.5\%$ and $97.5\%$ percentiles
+
+\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/p2_bootstrap.png}\caption{Bootstrap distribution of the plug-in ATT with its $95\%$ interval, and the notebook's AIPTW interval in red}\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Estimator & Estimate & $95\%$ CI \\
+\midrule
+Plug-in, bootstrap & 927 & $[-407,\;2581]$ \\
+Notebook AIPTW & 1301 & $[-322,\;2924]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The plug-in interval $\boxed{[-407,\;2581]}$ is slightly narrower than the notebook's (width $2988$ against $3245$) and lies somewhat lower (both endpoints are lower, by $85$ and $343$); the two overlap almost completely
+
+Both intervals contain $0$, so neither method finds an effect of the program significant at the $5\%$ level
+
+The bootstrap captures the variability of the plug-in estimator, but not the bias of the random forest $\hat Q$, so its coverage is not guaranteed
+\end{enumerate}
+
+\section*{Problem 3}
+
+Code at: \url{https://github.com/aryankaushal06/STAT-37711-A26-PSet-Code/blob/main/PS4/p3.py}
+
+\begin{enumerate}[label=\alph*.]
+\item Write $S=\sigma(\hat f(X))$; in the infinite-data limit each statistic is a difference of population expectations
+
+\textbf{DP} $\to\mathbb E[S\mid Z=1]-\mathbb E[S\mid Z=0]$ corresponds to demographic parity (independence, $S\indep Z$); it is $0$ if and only if the mean score is equal across groups, which independence implies
+
+\textbf{EO} $\to\mathbb E[S\mid Z=1,Y=1]-\mathbb E[S\mid Z=0,Y=1]$ corresponds to equal opportunity (separation, $S\indep Z\mid Y$, restricted to $Y=1$); it is $0$ if and only if truly positive individuals get the same mean score in both groups, which separation implies
+
+\textbf{PP} $\to\mathbb E[|Y-S|\mid Z=1]-\mathbb E[|Y-S|\mid Z=0]$ compares the residuals $Y-S$ across groups and is related to sufficiency ($Y\indep Z\mid S$); it is $0$ if and only if the mean absolute residual (the soft error rate) is equal in both groups
+
+Sufficiency alone does not make PP $=0$: it makes the residual's distribution given $S$ the same in both groups, but PP also depends on the distribution of $S$ in each group, which can differ
+
+\item I split the $45{,}222$ rows into $80\%$ train and $20\%$ test (stratified on $Y$, seed $0$) and use GradientBoostingClassifier ($300$ trees, depth $4$, learning rate $0.1$)
+
+$\hat f_{\mathrm{FTU}}$ uses every column except $Z$ and the label income
+
+The test accuracy is $\boxed{84.57\%}$, with $\mathrm{DP}=-0.173$, $\mathrm{EO}=-0.226$ and $\mathrm{PP}=-0.248$, as reported in the table in part (c)
+
+\item $\hat f(x,z)$ is the same model trained on all features plus $Z$, and $\hat f^{\mathrm{inv}}(x)=\frac12\big(\hat f(x,0)+\hat f(x,1)\big)$ on the probability scale, computed by predicting each test point with $Z$ set to $0$ and to $1$
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Classifier & Test accuracy & DP & EO & PP \\
+\midrule
+$\hat f_{\mathrm{FTU}}$ (part b) & $84.57\%$ & $-0.173$ & $-0.226$ & $-0.248$ \\
+$\hat f^{\mathrm{inv}}$ (part c) & $83.38\%$ & $-0.006$ & $0.037$ & $-0.156$ \\
+\bottomrule
+\end{tabular}
+\caption{Synthetic sensitive attribute $Z$, test set}
+\end{table}
+
+$\hat f^{\mathrm{inv}}$ reaches $\boxed{83.38\%}$ test accuracy, with $\mathrm{DP}=-0.006$, $\mathrm{EO}=0.037$ and $\mathrm{PP}=-0.156$
+
+Even without $Z$, $\hat f_{\mathrm{FTU}}$ is far from fair, because the features $W$ (here the race indicators) are a strong proxy for $Z$, and the model uses them to recover $Z$, which affects $Y$
+
+Marginalizing out $Z$ nearly removes the demographic parity gap ($-0.173\to-0.006$) and greatly reduces the equal opportunity gap ($-0.226\to0.037$) and the PP gap ($-0.248\to-0.156$), at a cost of $1.19$ percentage points of accuracy; with $Z$ as an input, the model need not rely on the proxy $W$, and averaging over $z$ removes the $Z$-driven part of the prediction
+
+\item Let $x=(p,w)$, and assume positivity so that each $f(x,z)$ is well defined
+
+In the measurement-error graph (Figure 1 of the assignment) the only path between $W$ and $Y$ is $W\leftarrow Z\to Y$, which is blocked by conditioning on $Z$, so by d-separation $Y\indep W\mid P,Z$
+
+Hence $f(x,z)=\Pr(Y=1\mid P=p,W=w,Z=z)=\Pr(Y=1\mid P=p,Z=z)$, and
+\[f^{\mathrm{inv}}(x)=\frac{1}{|\mathcal Z|}\sum_{z\in\mathcal Z}\Pr(Y=1\mid P=p,Z=z)\]
+which depends only on $p$ 
+
+\item I drop $Z$ and treat sex as the sensitive attribute, with the same split and model: $\hat f_{\mathrm{FTU}}$ uses all features except sex, and $\hat f^{\mathrm{inv}}$ averages $\hat f(x,\mathrm{sex})$ over sex $\in\{0,1\}$
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Classifier & Test accuracy & DP & EO & PP \\
+\midrule
+$\hat f_{\mathrm{FTU}}$ & $84.50\%$ & $-0.061$ & $-0.077$ & $-0.063$ \\
+$\hat f^{\mathrm{inv}}$ & $84.57\%$ & $-0.056$ & $-0.067$ & $-0.062$ \\
+\bottomrule
+\end{tabular}
+\caption{Real sensitive attribute sex, test set}
+\end{table}
+
+With sex as the sensitive attribute, marginalizing barely helps: each statistic changes by $0.01$ or less, while for the synthetic $Z$ the DP gap almost disappeared
+
+A plausible explanation is that the real data need not follow the measurement-error graph: other predictive features, such as relationship, marital status and occupation, may themselves depend on sex, so the independence assumption $P\indep\mathrm{sex}$ need not hold
+
+The model can therefore recover information about sex through these features, and averaging over the sex input itself changes the predictions very little
+\end{enumerate}
+\end{document}

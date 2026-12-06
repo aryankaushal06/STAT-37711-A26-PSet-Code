@@ -1,0 +1,30 @@
+bootstrap 50/1000 (21s)
+bootstrap 100/1000 (46s)
+bootstrap 150/1000 (70s)
+bootstrap 200/1000 (93s)
+bootstrap 250/1000 (115s)
+bootstrap 300/1000 (136s)
+bootstrap 350/1000 (157s)
+bootstrap 400/1000 (178s)
+bootstrap 450/1000 (198s)
+bootstrap 500/1000 (219s)
+bootstrap 550/1000 (241s)
+bootstrap 600/1000 (262s)
+bootstrap 650/1000 (284s)
+bootstrap 700/1000 (305s)
+bootstrap 750/1000 (326s)
+bootstrap 800/1000 (348s)
+bootstrap 850/1000 (369s)
+bootstrap 900/1000 (391s)
+bootstrap 950/1000 (412s)
+bootstrap 1000/1000 (433s)
+n = 2675, treated n1 = 185
+naive difference in means      : -15204.78
+plug-in ATT (Q1-Q0 on treated) : 926.69
+plug-in ATT (Y-Q0 on treated)  : 631.60
+cross-fit plug-in (Q1-Q0)      : 1084.66
+cross-fit plug-in (Y-Q0)       : 478.40
+bootstrap B = 1000: mean 922.95, sd 769.56
+95% percentile CI  : [-407.03, 2581.03] width 2988.06
+95% normal CI      : [-581.65, 2435.03]
+notebook AIPTW     : 1300.98, CI [-321.71, 2923.67] width 3245.38
